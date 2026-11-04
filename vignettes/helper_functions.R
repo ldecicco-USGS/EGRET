@@ -90,6 +90,7 @@ join_qw_uv <- function(
       value = if_else(qualifier == "<", qw_det_val, val_qw),
       date = as.Date(qw_date)
     ) |>
+    filter(!is.na(qw_val_uv)) |>
     select(any_of(c(
       "uv_date",
       "qw_date",
