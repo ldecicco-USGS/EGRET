@@ -10,14 +10,24 @@ vignette: >
   %\VignetteIndexEntry{Abrupt But Lasting Change in Water Quality}
   \usepackage[utf8]{inputenc}
   %\VignetteEngine{knitr::rmarkdown}
+resource_files:
+  - staticModelPlot.R
+  - makeFakeYear.R
+  - BoxStdResid.R
+  - annualEstimatesBoth.R
+  - 
+editor_options: 
+  chunk_output_type: console
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE,
-                      message = FALSE,
-                      warning = FALSE,
-                      fig.width = 9,
-                      fig.height = 6)
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  fig.width = 9,
+  fig.height = 6
+)
 ```
 
 # Introduction
@@ -55,11 +65,11 @@ library(EGRET)
 library(EGRETci)
 library(lubridate)
 library(knitr)
-source("staticModelPlot.R")
-source("makeFakeYear.R")
-source("BoxStdResid.R")
-source("annualEstimatesBoth.R")
-load("Blackwood.vFSP.RData")
+source(file = here::here("vignettes/staticModelPlot.R"))
+source(file = here::here("vignettes/makeFakeYear.R"))
+source(file = here::here("vignettes/BoxStdResid.R"))
+source(file = here::here("vignettes/annualEstimatesBoth.R"))
+load(file = here::here("vignettes/Blackwood.vFSP.RData"))
 eList <- eListRaw
 nSamples <- length(eList$Sample$Date)
 nDays <- length(eList$Daily$Date)
@@ -67,7 +77,7 @@ start <- eList$Daily$DecYear[1]
 end <- eList$Daily$DecYear[nDays]
 cat("\n\n number of samples is", nSamples)
 cat("\n number of days in record is", nDays)
-cat("\n Daily record runs from", start, " to ", end,"\n")
+cat("\n Daily record runs from", start, " to ", end, "\n")
 plotConcQ(eList, logScale = TRUE)
 ```
 
@@ -95,7 +105,7 @@ The final figure above really tells us that there is a serious inadequacy of the
 
 I've included the code for this boxplot figure here.
 
-```{r, code = readLines("boxStdResid.R")}
+```{r, code = readLines(here::here("vignettes/boxStdResid.R"))}
 ```
 
 
@@ -108,7 +118,13 @@ The EGRET software allows us to do this by running runSeries() with the wall = T
 What follows is the implementation of this approach, in which we create a new WRTDS model which we call "eListWall".
 
 ```{r, wallWRTDS, cache = TRUE, echo = TRUE}
-eListWall <- runSeries(eListRaw, windowSide = 0, wall = TRUE, sample1EndDate = "2016-09-30", verbose = FALSE)
+eListWall <- runSeries(
+  eListRaw,
+  windowSide = 0,
+  wall = TRUE,
+  sample1EndDate = "2016-09-30",
+  verbose = FALSE
+)
 eListWall <- WRTDSKalman(eListWall, verbose = FALSE)
 ```
 
@@ -148,7 +164,19 @@ In EGRET we have a way of doing this kind of analysis and it is done with the fu
 Here's the application of the code.
 
 ```{r, runGroups, cache = TRUE, echo = TRUE}
-groupsOut <- runGroups(eListRaw, windowSide = 0, group1firstYear = 2010.75, group1lastYear = 2016.75, group2firstYear = 2017.75, group2lastYear = 2023.75, wall = TRUE, sample1EndDate = "2016-09-30", paStart = 10, paLong = 12, verbose = FALSE)
+groupsOut <- runGroups(
+  eListRaw,
+  windowSide = 0,
+  group1firstYear = 2010.75,
+  group1lastYear = 2016.75,
+  group2firstYear = 2017.75,
+  group2lastYear = 2023.75,
+  wall = TRUE,
+  sample1EndDate = "2016-09-30",
+  paStart = 10,
+  paLong = 12,
+  verbose = FALSE
+)
 ```
 
 Let's look at the output.
@@ -161,8 +189,43 @@ This output looks complex because it was designed to convey some information abo
 
 Now we can do the bootstrap test to evaluate the size and significance of the change between these two periods.  We will do it here with 200 bootstrap replicates.  Frankly, we could do a good job with even fewer than that because the change is so strong.
 
-```{r, groupsBoot, cache = TRUE, echo = TRUE}
+```{r, groupsBoot, eval=FALSE}
 bootOut <- runGroupsBoot(eListRaw, groupsOut, nBoot = 200)
+```
+
+```
+## 
+##    BLACKWOOD C NR TAHOE CITY CA 
+##    vFSP
+##    Water Year 
+## 
+##  Change estimates for
+##  average of 2017.75  through 2023.75  minus average of 2010.75  through 2016.75 
+## 
+##  Sample data set was partitioned with a wall at  2016-09-30 
+## 
+## 
+## 
+## Should we reject Ho that Flow Normalized Concentration Trend = 0 ? Do Not Reject Ho
+##  best estimate of change in concentration is 10355398 mg/L
+##   Lower and Upper 90% CIs -7880394 21924881
+##  also 95% CIs -16020601 26949290 
+##  and 50% CIs 5701515 14318158
+##  approximate two-sided p-value for Conc      0.24
+##  Likelihood that Flow Normalized Concentration is trending up = 0.878  is trending down = 0.122
+## 
+## Should we reject Ho that Flow Normalized Flux Trend = 0 ? Do Not Reject Ho
+##  best estimate of change in flux is  4324278 10^6 kg/year
+##   Lower and Upper 90% CIs -10109940 10052847
+##  also 95% CIs -14787735 18551381 
+##  and 50% CIs 1551035 6248924
+##  approximate two-sided p-value for Flux      0.38
+##  Likelihood that Flow Normalized Flux is trending up = 0.813  is trending down = 0.187
+## 
+##  Upward trend in concentration is likely 
+##  Upward trend in flux is likely
+##  Downward trend in concentration is unlikely 
+##  Downward trend in flux is unlikely
 ```
 
 This output is a bit obscure, partly because the size of the numbers are so large and also because the units aren't actually the real thing (mg/L and 10^6 kg/year), but they are perfectly good for getting at the relative magnitude of the changes.
@@ -175,7 +238,7 @@ The runGroupsBoot() output tells us that the 90% confidence interval on the chan
 
 We can take a look at the individual years starting with 2017 and pose this question (I'll frame it here for flux but we could do it for concentration as well).  I'm going to assume here that the best way to model the system is to do the piecewise WRTDS model estimation with the break coming at the start of water year 2017.  I'm then going to do a kind of thought experiment to evaluate the change.  The alternative model for my thought experiment I'm going to call a "static WRTDS model". What is this "static WRTDS model?"  We will start by estimating the WRTDS model up through the end of water year 2016 in the normal way, but will not make any use of the data from water year 2017 and subsequent years. That is, we put up a wall at the end of 2016.  For the static WRTDS model we will create a world in which the model, as we might view it using a WRTDS contour plot, just repeats itself year after year indefinitely as far forward in time as we care to take it.  We could think of it as a "stationary" or "static" WRTDS model going forward from the end of water year 2016.  So then, we can take any combination of time (including time of year) and discharge from the post-2016 record and compute what we think concentration would have been at that time of year and discharge during the final year of that estimated WRTDS model.  
 
-A concrete way of thinking about this static model is this:  We print out the WRTDS contour plot.  The contours show the expected value of concentration as a function of time (on the horizontal axis) and discharge (on the vertical axis). This version of the contour plot is based only on pre-2017 water year data.  Then we make a copy of that plot (which ends at the end of water year 2016) take a pair of scissors and cut off the final 12 months of the contour plot.  We then make many copies of that final water year of the contour plot.  We then tape one of the copies onto the end of the full original plot, then take another one of these 1-year contour plots and tape it on the end of that extended plot, and keep doing that until we have a contour plot that takes us all the way up to the end of the record.  As a result of this copy and tape process we have a contour plot that just repeats itself all the way from 2016.75 out to 2023.75.  Then our thought experiment just keeps using this static model over and over again in the later years to be used to make "predictions" all the way to 2023.75.  
+A concrete way of thinking about this static model is this:  We print out the WRTDS contour plot.  The contours show the expected value of concentration as a function of time (on the horizontal axis) and discharge (on the vertical axis). This version of the contour plot is based only on pre-2017 water year data.  Then we make a copy of that plot (which ends at the end of water year 2016) take a pair of scissors and cut off the final 12 months of the contour plot.  We then make many copies of that final water year of the contour plot.  We then tape one of the copies onto the end of the full original plot, then take another one of these 1-year contour plots and tape it on the end of that extended plot, and keep doing that until we have a contour plot that takes us all the way up to the end of the record.  As a result of this copy and paste process we have a contour plot that just repeats itself all the way from 2016.75 out to 2023.75.  Then our thought experiment just keeps using this static model over and over again in the later years to be used to make "predictions" all the way to 2023.75.  
 
 To illustrate this idea we can look at two versions of the WRTDS contour plot, shown here for the period 2010.75 through the end of the the record (2023.75).  The first version show the WRTDS model using piecewise estimation, with the breakpoint for the estimation at 2016.75.
 
@@ -185,7 +248,14 @@ To illustrate this idea we can look at two versions of the WRTDS contour plot, s
 # note that we need to do the contour levels as a log scale
 # because of the huge range of the values
 levels <- 100000 * c(5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000)
-plotContours(eListWall, yearStart = 2010, yearEnd = 2023.75, contourLevels = levels, flowDuration = FALSE, vert1 = 2016.75)
+plotContours(
+  eListWall,
+  yearStart = 2010,
+  yearEnd = 2023.75,
+  contourLevels = levels,
+  flowDuration = FALSE,
+  vert1 = 2016.75
+)
 ```
 
 I think this is probably about the best representation of how the system changes starting with water year 2017.  
@@ -198,15 +268,22 @@ Next we can show the "static model" where the model for water year 2016 simply r
 eListStatic <- eListWall
 goodSurfaces <- eListWall$surfaces
 newSurfaces <- goodSurfaces
-for(i in 237:349) {
+for (i in 237:349) {
   ii <- i - 236
-  ij <- ii/16
+  ij <- ii / 16
   iadj <- ceiling(ij)
   j <- i - (iadj * 16)
-  newSurfaces[,i,] <- goodSurfaces[,j,]
+  newSurfaces[, i, ] <- goodSurfaces[, j, ]
 }
 eListStatic$surfaces <- newSurfaces
-plotContours(eListStatic, yearStart = 2010, yearEnd = 2023.75, contourLevels = levels, flowDuration = FALSE, vert1 = 2016.75)
+plotContours(
+  eListStatic,
+  yearStart = 2010,
+  yearEnd = 2023.75,
+  contourLevels = levels,
+  flowDuration = FALSE,
+  vert1 = 2016.75
+)
 ```
 
 The two things that distinguish these two models from each other are that 1) in the static model there is no abrupt change at 2016.75 whereas the piecewise model does have an abrupt change at that time, and 2) the static model doesn't evolve after the break, it just repeats itself year after year whereas the piecewise model does evolve over time.  We can think of the static model like a null hypothesis.  The static model just assumes that the way the system behaved in water year 2016 simply repeats itself year after year into the future. 
@@ -221,7 +298,7 @@ The code for makeFakeYear() is included below.  The two arguments to this functi
 
 In our example, split would be equal to 2016.75
 
-```{r, code = readLines("makeFakeYear.R")}
+```{r, code = readLines(here::here("vignettes/makeFakeYear.R"))}
 ```
 
 ## First experiment, looking at actual data points
@@ -231,12 +308,26 @@ We could take the "static WRTDS model" which is the fitted WRTDS model up throug
 Here is how we implement it.
 
 ```{r, echo = TRUE}
-staticModelPlot(eListRaw, splitDate = "2016-10-01", startPlot = "2012-01-01", endPlot = "2023-12-31")
+staticModelPlot(
+  eListRaw,
+  splitDate = "2016-10-01",
+  startPlot = "2012-01-01",
+  endPlot = "2023-12-31"
+)
 yTicks <- c(0.1, 1, 10, 100, 1000, 10000)
 atyTicks <- log(yTicks * 1000000)
 axis(4, at = atyTicks, labels = yTicks)
-text(x = 2025.2, y = 17, "Millions of counts per liter", srt = 270, xpd = NA, cex = 1.25)
-for(i in 1:6){abline(h = atyTicks, lwd = 0.75, col = "blue")}
+text(
+  x = 2025.2,
+  y = 17,
+  "Millions of counts per liter",
+  srt = 270,
+  xpd = NA,
+  cex = 1.25
+)
+for (i in 1:6) {
+  abline(h = atyTicks, lwd = 0.75, col = "blue")
+}
 ```
 
 There's a lot going on in this figure.  Each dot is a sample value for the whole period from 2012 through the end of the record in 2023.  There is a vertical red symbol for each sample.  The wide part of the vertical red symbol covers the 25th to 75th percentile of the predicted concentration.  The narrow part of the vertical red symbol covers the 5th to 95th percentile.  The horizontal red bar is the predicted median for that day. (Depending on amount of time covered in the figure this horizontal red bar can be hard to see, but it is always half way between the top and bottom of the vertical red symbol.  The code for staticModelPlot() could easily be modified for a particular application to make these horizontal marks more visible.  Note that because WRTDS uses the assumption that the conditional distribution of concentration is log normal, that means that when plotted on a log scale, as this figure is, the red symbols are always symmetrical about the median value.  The blue vertical line marks what we call "the wall".  That means that for any time before it, the WRTDS model is based only on data collected from before that date.  If we think about how the calculations are made anywhere to the right of the blue line, the process is this.
@@ -246,26 +337,54 @@ For any given sample we compute a "FakeDec" value which is the actual DecYear va
 One thing we can easily see from the plot above is that starting with water year 2017 and running through the end of the data sets, the observations are dominantly well above the conditional median and in many cases up close to or above the upper limit of the 90% prediction interval.   This means that the observed values in these years are well above what we predict only using the data up through the end of water year 2016.  Because there is a lot going on in this figure we should look at this information in a little more detail by looking at a two year segment after 2017 and a two year segment before 2017.
 
 ```{r, echo = TRUE}
-staticModelPlot(eListRaw, splitDate = "2016-10-01", startPlot = "2013-10-01", endPlot = "2015-09-30")
+staticModelPlot(
+  eListRaw,
+  splitDate = "2016-10-01",
+  startPlot = "2013-10-01",
+  endPlot = "2015-09-30"
+)
 yTicks <- c(0.1, 1, 10, 100, 1000, 10000)
 atyTicks <- log(yTicks * 1000000)
 axis(4, at = atyTicks, labels = yTicks)
-text(x = 2016.0, y = 17, "Millions of counts per liter", srt = 270, xpd = NA, cex = 1.25)
-for(i in 1:6){abline(h = atyTicks, lwd = 0.75, col = "blue")}
+text(
+  x = 2016.0,
+  y = 17,
+  "Millions of counts per liter",
+  srt = 270,
+  xpd = NA,
+  cex = 1.25
+)
+for (i in 1:6) {
+  abline(h = atyTicks, lwd = 0.75, col = "blue")
+}
 # next
-staticModelPlot(eListRaw, splitDate = "2016-10-01", startPlot = "2021-10-01", endPlot = "2023-09-30")
+staticModelPlot(
+  eListRaw,
+  splitDate = "2016-10-01",
+  startPlot = "2021-10-01",
+  endPlot = "2023-09-30"
+)
 yTicks <- c(0.1, 1, 10, 100, 1000, 10000)
 atyTicks <- log(yTicks * 1000000)
 axis(4, at = atyTicks, labels = yTicks)
-text(x = 2024.0, y = 17, "Millions of counts per liter", srt = 270, xpd = NA, cex = 1.25)
-for(i in 1:6){abline(h = atyTicks, lwd = 0.75, col = "blue")}
+text(
+  x = 2024.0,
+  y = 17,
+  "Millions of counts per liter",
+  srt = 270,
+  xpd = NA,
+  cex = 1.25
+)
+for (i in 1:6) {
+  abline(h = atyTicks, lwd = 0.75, col = "blue")
+}
 ```
 
 Looking at these two figures, without getting highly quantitative and precise about it, we can make several observations.  For the period in water years 2014 and 2015, the observations are above their conditional medians slightly fewer times than they are below and observations above the 90% prediction interval happen about as frequently as being below.  But, for water years 2022 and 2023, observations are above the conditional medians about 38 out 40 times and below about 2 out of 40 times.  The observations are above the 90% prediction interval about 13 times and is never below it.  The expected number of these values above the 90% percent prediction interval is 2 (= 0.05 * 40).  In no case does an observation plot below the 90% prediction interval.  We haven't formulated these as hypothesis tests (it would be very complex to try to do that because of the high serial correlation between samples).   Rather, this is simply a good way of visualizing the extent of the departure of the data in the later years from the predictions from the static model.  I think it is safe to say that the data for water year 2017 and beyond show a strong tendency to have very high values.  They are often nearly an order of magnitude above their conditional medians all the way to the end of the record, which is seven years after the time that the change seems to have started.  This says to me that the "lasting change" from this 2017 event is still in effect at least six years later.
 
 Here is the code that produces these graphics, staticModelPlot() except for the placement of the vertical right-hand-side axis which is created with the specific code seen above after the staticModelPlot() function.
 
-```{r, code = readLines("staticModelPlot.R")}
+```{r, code = readLines(here::here("vignettes/staticModelPlot.R"))}
 ```
 
 
@@ -290,7 +409,7 @@ tOut <- annualEstimatesBoth(eListRaw, splitDate = "2016-10-01")
 ```
 
 Here is the code for that
-```{r, code = readLines("annualEstimatesBoth.R")}
+```{r, code = readLines(here::here("annualEstimatesBoth.R"))}
 ```
 
 Next we will look at the outputs of the two models (I'm just doing the graphics for Flux, could could also be done for Concentration)
@@ -302,28 +421,61 @@ tOut
 For this application all we want from the data frame tOut is the year (tOut[,1]), the annual flux using the piecewise WRTDS (or "wall") model (tOut[,6]), and the annualflux using the static-WRTDS model (tOut[,4]).  Here is the code that turns these results into graphics.
 
 ```{r, echo = TRUE}
-par(las = 1, tck = 0.03, xaxs = "i", yaxs = "i", mar = c(5, 6, 5, 6) + 0.1, mgp = c(3, 0.5, 0))
+par(
+     las = 1,
+     tck = 0.03,
+     xaxs = "i",
+     yaxs = "i",
+     mar = c(5, 6, 5, 6) + 0.1,
+     mgp = c(3, 0.5, 0)
+)
 options(scipen = 999)
 # going to divide all the numbers by 1 billion to make them plot reasonably
-wallFlux <- tOut[,6] / 1000000000
-staticFlux <- tOut[,4] / 1000000000
-year <- tOut[,1]
+wallFlux <- tOut[, 6] / 1000000000
+staticFlux <- tOut[, 4] / 1000000000
+year <- tOut[, 1]
 ylim <- c(0.01, 100)
 xlim <- c(2000, 2025)
 title <- "Blackwood Creek, vFSP annual flux\nBlack dots use Static WRTDS model\nRed circles use piecewise estimated WRTDS model"
-plot(year, wallFlux, pch = 1, col = "red", cex = 1.3, xlim = xlim, ylim = ylim, xlab = "Water Year",
-     ylab = "Annual Flux, in billions of particles", main = title, log = "y")
+plot(
+     year,
+     wallFlux,
+     pch = 1,
+     col = "red",
+     cex = 1.3,
+     xlim = xlim,
+     ylim = ylim,
+     xlab = "Water Year",
+     ylab = "Annual Flux, in billions of particles",
+     main = title,
+     log = "y"
+)
 points(year, staticFlux, pch = 19, col = "black", cex = 0.8)
 hVals <- c(0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50)
-for(i in 1:11) {abline(h = hVals[i], col = "blue", lwd = 0.6)}
+for (i in 1:11) {
+     abline(h = hVals[i], col = "blue", lwd = 0.6)
+}
 ratios <- wallFlux / staticFlux
 xlim <- c(2016.5, 2023.5)
 ylim <- c(1, 5)
 title <- "Blackwood Creek, vFSP annual flux\nRatio of piecewise estimated fluxes to static model fluxes"
-plot(year, ratios, pch = 19, col = "black", cex = 1.4, xlim = xlim, ylim = ylim, xlab = "Water Year",
-     ylab = "Ratio of flux estimates", main = title, log = "y")
-hVals <- c(2,3, 4)
-for(i in 1:3) {abline(h = hVals[i], col = "blue", lwd = 0.6)}
+plot(
+     year,
+     ratios,
+     pch = 19,
+     col = "black",
+     cex = 1.4,
+     xlim = xlim,
+     ylim = ylim,
+     xlab = "Water Year",
+     ylab = "Ratio of flux estimates",
+     main = title,
+     log = "y"
+)
+hVals <- c(2, 3, 4)
+for (i in 1:3) {
+     abline(h = hVals[i], col = "blue", lwd = 0.6)
+}
 tOut <- data.frame(tOut, ratios)
 tOut
 ```
@@ -338,7 +490,7 @@ I have no direct evidence for the mechanism that has led to this increase in fin
 
 Of course, we recognize that our best estimates for these two models are highly imperfect.  In fact, in this example case the amount of unexplained variation is quite large and hence, using the block bootstrap method we may find that these ratio values (in the table above) might not be significantly different from 1.0.  We can explore this question by setting up a block bootstrap process in which we re-sample the data set, creating bootstrap samples with the same sample size as the actual data set (499 samples).  These bootstrap samples are done as block bootstraps with blocks of 200-day duration (to better simulate the serial correlation present in the data set).  With each replicate the entire estimation process identical the one we saw in the previous section, and we do that a large number of times.  In this case I've done 400 bootstrap replicates (it took several hours of computer time) and then we can summarize the results across all of those replicates.
 
-```{r, bootBoth, cache = TRUE, echo = TRUE}
+```{r, bootBoth, eval=FALSE, echo = TRUE}
 nBoot <- 400
 rawSample <- getSample(eListRaw)
 rawDaily <- getDaily(eListRaw)
@@ -347,47 +499,58 @@ splitDate <- "2016-10-01"
 nYears <- length(tOut$Year)
 x <- array(dim = c(nYears, nBoot, 5))
 f <- 1000000
-for(iBoot in 1: nBoot) {
+for (iBoot in 1:nBoot) {
   bootSample <- blockSample(rawSample, blockLength = 200)
   eListBoot <- mergeReport(INFO, rawDaily, bootSample, verbose = FALSE)
   tOutBoot <- annualEstimatesBoth(eListBoot, splitDate = splitDate)
-  x[, iBoot, 1] <- tOutBoot[,1]
-  x[, iBoot, 2] <- tOutBoot[,3] / f
-  x[, iBoot, 3] <- tOutBoot[,4] / f
-  x[, iBoot, 4] <- tOutBoot[,5] / f
-  x[, iBoot, 5] <- tOutBoot[,6] / f
-# in the array first dimension is year
-# second dimension is replicate
-# third dimension is Year, sConc, sFlux, wConc, wFlux
-#                      1.    2.     3.     4.     5.
+  x[, iBoot, 1] <- tOutBoot[, 1]
+  x[, iBoot, 2] <- tOutBoot[, 3] / f
+  x[, iBoot, 3] <- tOutBoot[, 4] / f
+  x[, iBoot, 4] <- tOutBoot[, 5] / f
+  x[, iBoot, 5] <- tOutBoot[, 6] / f
+  # in the array first dimension is year
+  # second dimension is replicate
+  # third dimension is Year, sConc, sFlux, wConc, wFlux
+  #                      1.    2.     3.     4.     5.
 }
 ```
 
 {Note that I saved the output just because there was so much computer time used to create it.}
-```{r, echo = TRUE}
-save(x, file = "bootOutput.RData")
+```{r, echo = TRUE, eval=FALSE}
+save(x, file = here::here("vignettes/bootOutput.RData"))
+```
+
+```{r}
+load(here::here("vignettes/bootOutput.RData"))
 ```
 
 Here is a short summary of the results of the block bootstrap experiment
 
 
 ```{r, echo = TRUE}
-ratio <- x[,,5] / x[,,3]
+ratio <- x[,, 5] / x[,, 3]
 kTable <- matrix(nrow = 7, ncol = 5)
-for(row in 1:7) {iyr <- row + 14; 
-colnames(kTable) <- c("Water Year", "Lower CI", "Mean", "Upper CI", "Likelihood")
-rVals <- ratio[iyr,]
-nVals <- length(rVals)
-kTable[row, 1] <- row + 2016
-probs <- c(0.05, 0.95)
-qVals <- quantile(rVals, probs, type = 6)
-kTable[row, 2] <- format(qVals[1], digits = 3)
-kTable[row, 3] <- format(ratios[iyr], digits = 3)
-kTable[row, 4] <- format(qVals[2], digits = 3)
+for (row in 1:7) {
+  iyr <- row + 14
+  colnames(kTable) <- c(
+    "Water Year",
+    "Lower CI",
+    "Mean",
+    "Upper CI",
+    "Likelihood"
+  )
+  rVals <- ratio[iyr, ]
+  nVals <- length(rVals)
+  kTable[row, 1] <- row + 2016
+  probs <- c(0.05, 0.95)
+  qVals <- quantile(rVals, probs, type = 6)
+  kTable[row, 2] <- format(qVals[1], digits = 3)
+  kTable[row, 3] <- format(ratios[iyr], digits = 3)
+  kTable[row, 4] <- format(qVals[2], digits = 3)
 
-nAbove <- ifelse(rVals > 1, 1, 0)
-pAbove <- sum(nAbove) / nBoot
-kTable[row, 5] <- format(pAbove, digits = 3)
+  nAbove <- ifelse(rVals > 1, 1, 0)
+  pAbove <- sum(nAbove) / nBoot
+  kTable[row, 5] <- format(pAbove, digits = 3)
 }
 kable(kTable)
 ```
@@ -440,18 +603,39 @@ What we see is that turbidity ranges over about 3.5 orders of magnitude and dail
 On all of the time-series plots below the red vertical line is the reported start of the sewerline rupture on 2026-01-19.  Also, there is a brown line is the start of the first high flow event after the rupture.  It started on 2026-02-16 and peaked on 2026-02-22.  The first of these plots is just the discharge record for late 2025 through the summer of 2026.  Next, there is a plot of the full discharge record since the time the turbidity monitor was installed.  One thing of note that the rupture happened at the end of one of the longest and lowest low flow periods at this site, and that even though discharge recovered soon after the rupture (2026-02-16) the winter-spring high flow period was relatively low compared to most of the prior years.  Next we see the daily turbidity record for the end of 2025 and the first half of 2026.  The red and brown lines are placed on the same dates as in the previous discharge time series.  Then finally we see the whole turbidity record.  We can see here that the rupture was near the end of a rather long low-turbidity period and that subsequent highs were not extraordinarily high when compared to the whole record.
  
 ```{r, echo = TRUE}
-plotQTimeDaily(eListTurb, yearStart = 2025.9, yearEnd = 2026.6, logScale = TRUE, col = "black", qUnit = 2)
+plotQTimeDaily(
+  eListTurb,
+  yearStart = 2025.9,
+  yearEnd = 2026.6,
+  logScale = TRUE,
+  col = "black",
+  qUnit = 2
+)
 abline(v = 2026.05, col = "red", lwd = 2)
 abline(v = 2026.127, col = "brown", lwd = 2)
 # For context, let's look at the whole discharge record since the sensors were installed
-plotQTimeDaily(eListTurb, yearStart = 2013.5, yearEnd = 2026.6, logScale = TRUE, col = "black", qUnit = 2, lwd = 1)
+plotQTimeDaily(
+  eListTurb,
+  yearStart = 2013.5,
+  yearEnd = 2026.6,
+  logScale = TRUE,
+  col = "black",
+  qUnit = 2,
+  lwd = 1
+)
 abline(v = 2026.05, col = "red", lwd = 2)
 abline(v = 2026.127, col = "brown", lwd = 2)
 plotConcTime(eListTurb, yearStart = 2025.9, yearEnd = 2026.6, logScale = TRUE)
 abline(v = 2026.05, col = "red", lwd = 2)
 abline(v = 2026.127, col = "brown", lwd = 2)
 # For context, let's look at the whole turbidity record since the sensors were installed
-plotConcTime(eListTurb, yearStart = 2013.5, yearEnd = 2026.6, logScale = TRUE, cex = 0.5)
+plotConcTime(
+  eListTurb,
+  yearStart = 2013.5,
+  yearEnd = 2026.6,
+  logScale = TRUE,
+  cex = 0.5
+)
 abline(v = 2026.05, col = "red", lwd = 2)
 abline(v = 2026.127, col = "brown", lwd = 2)
 maxVal <- max(eListTurb$Sample$ConcAve)
@@ -479,16 +663,23 @@ The important thought here is that the "signal" that we might be seeing here is 
 A fruitful way to approach these data is to estimate a regular WRTDS model up to the time of the rupture and then look at how the data after the rupture departs from the predicted behavior.  We can do this using the static WRTDS model approach described in the previous example.  We can start by estimating a WRTDS model with data up through 2025-12-31.  We can argue about what date is the appropriate one for ending the record we will use for estimation.  I wanted the "splitDate" for this estimation to be close to the date of the known rupture, but I pushed it a little earlier because of the idea that there may have been an earlier spill.
 
 ```{r, staticTurb, cache = TRUE, echo = TRUE}
-staticModelPlot(eListTurb, splitDate = "2026-01-01", startPlot = "2025-11-01", endPlot = "2026-07-12")
+staticModelPlot(
+  eListTurb,
+  splitDate = "2026-01-01",
+  startPlot = "2025-11-01",
+  endPlot = "2026-07-12"
+)
 abline(v = 2026.05, col = "red", lwd = 2)
 abline(v = 2026.127, col = "brown", lwd = 2)
 abline(v = 2026.297, col = "green", lwd = 2)
-abline(v = 2026.390, col = "black", lwd =2)
+abline(v = 2026.390, col = "black", lwd = 2)
 yTicks <- c(0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500)
 atyTicks <- log(yTicks)
 axis(4, at = atyTicks, labels = yTicks)
 text(x = 2026.6, y = 2.5, "Turbidity, in FNU", srt = 270, xpd = NA, cex = 1.25)
-for(i in 1:11){abline(h = atyTicks, lwd = 0.7, col = "blue")}
+for (i in 1:11) {
+  abline(h = atyTicks, lwd = 0.7, col = "blue")
+}
 ```
 
 In this graphic, I again use the vertical red line to denote the reported date of the sewerline rupture, and the brown vertical line to make the onset of the start of the first significant hydrograph rise after the rupture.  I've added three more vertical lines.  The first is the blue vertical line, which simply denotes the start of the calendar year.  Thus the only data used in producing the conditional distributions shown on the figure are data that lie to the left of the blue line.  The next new vertical line is a green line at 2026-04-19 when the observations jump up substantially.  The increase is from about 4 FNU three days before the green line to about 9 FNU at the green line.  There is no notable change in discharge over these days of turbidity increase and very little change in discharge over the next month, just an ordinary recession to rather steady flow conditions that last until 2026-05-22.  Finally, there is a black vertical line placed at the time of this hydrograph rise which starts on 2026-05-23 with high flows for about 7 days and then returning to a gradual hydrograph recession.  During this high flow event we again see turbidity values in the range of 50 to 100 FNU similar to what we saw in the first high flow event in February.
@@ -507,17 +698,37 @@ The pH record was processed from the same site.  The resulting number of daily a
 load("eListpH.RData")
 par(las = 1, tck = 0.03, xaxs = "i", yaxs = "i")
 xlim <- c(10, 5000)
-ylim <- c(7,10)
-xlab <- expression("Discharge, in m"^3*"/s")
+ylim <- c(7, 10)
+xlab <- expression("Discharge, in m"^3 * "/s")
 ylab <- "pH, in standard units"
 title <- "Potomac River near Wash, DC, Little Falls Pump Sta\npH versus Discharge"
-plot(eListpH$Sample$Q, eListpH$Sample$ConcAve, xlim = xlim, ylim = ylim, xlab = xlab, ylab = ylab,
-     main = title, log = "x", pch = 19, cex = 0.5)
+plot(
+     eListpH$Sample$Q,
+     eListpH$Sample$ConcAve,
+     xlim = xlim,
+     ylim = ylim,
+     xlab = xlab,
+     ylab = ylab,
+     main = title,
+     log = "x",
+     pch = 19,
+     cex = 0.5
+)
 xlim <- c(2013, 2027)
 xlab <- "Time, in Years"
 title <- "Potomac River near Wash, DC, Little Falls Pump Sta\npH versus Time"
-plot(eListpH$Sample$DecYear, eListpH$Sample$ConcAve, xlim = xlim, ylim = ylim, xlab = xlab, ylab = ylab,
-     main = title, log = "x", pch = 19, cex = 0.5)
+plot(
+     eListpH$Sample$DecYear,
+     eListpH$Sample$ConcAve,
+     xlim = xlim,
+     ylim = ylim,
+     xlab = xlab,
+     ylab = ylab,
+     main = title,
+     log = "x",
+     pch = 19,
+     cex = 0.5
+)
 boxConcMonth(eListpH, logScale = FALSE)
 ```
 
@@ -528,16 +739,23 @@ The data shows that there is a moderately strong nearly-linear relationship betw
 We can run exactly the same kind of model for pH that we did for turbidity.  Here it is.
 
 ```{r, staticpH, cache = TRUE, echo = TRUE}
-staticModelPlot(eListpH, splitDate = "2026-01-01", startPlot = "2025-11-01", endPlot = "2026-07-12")
+staticModelPlot(
+  eListpH,
+  splitDate = "2026-01-01",
+  startPlot = "2025-11-01",
+  endPlot = "2026-07-12"
+)
 abline(v = 2026.05, col = "red", lwd = 2)
 abline(v = 2026.127, col = "brown", lwd = 2)
 abline(v = 2026.297, col = "green", lwd = 2)
-abline(v = 2026.390, col = "black", lwd =2)
+abline(v = 2026.390, col = "black", lwd = 2)
 yTicks <- seq(7.2, 9.4, 0.2)
 atyTicks <- log(yTicks)
 axis(4, at = atyTicks, labels = yTicks)
 text(x = 2026.6, y = 2.1, "pH", srt = 90, xpd = NA, cex = 1.25)
-for(i in 1:12) {abline(h = atyTicks, lwd = 0.7, col = "blue")}
+for (i in 1:12) {
+  abline(h = atyTicks, lwd = 0.7, col = "blue")
+}
 ```
 
 The vertical lines are located at the same time points as in the turbidity figures.  The figure is a little odd because of the pH units.  Just remember to look at the right side scale and ignore the left side scale.  The first thing we notice is that there is an abrupt drop in pH, below the predicted level on 2026-01-11 (about 7 days before the red line which is the known rupture date) and rising back to near the predicted level within a few days, then another drop from around 8.25 to 8.05 starting on 2026-01-20, just after the known rupture.  It returns to near the predicted values in the next few days and stays that way until early April about two weeks before the start of the high turbidity episode which starts at the green line on the figure.  There are two spikes in pH, one reaching 8.63 on 2026-04-13 and another reaching 9.05 on 2026-06-07.  Both of these peaked at values above the 95th percentile of the conditional distribution (the latter one was more than 0.4 pH units above the 95th percentile for a few days).  The first of these peaks was under essentially steady flow conditions, but the latter one was on the recession from a rather large high-flow event.  
@@ -554,16 +772,23 @@ multiPlotDataOverview(eListNO3)
 
 The nitrate plus nitrite data show a strong association with discharge, although for higher discharge values the relationship is very weak.  The spread of concentrations at the lowest discharges is very wide and probably reflects differences related to season. The boxplots show a strong seasonal pattern with low values in the summer and early fall and the highest values in the winter.  The plot of concentration versus time does not show any overall obvious trend, although we can see that 2026 did have one of the several very low concentration periods.
 ```{r, staticNO3, cache = TRUE, echo = TRUE}
-staticModelPlot(eListNO3, splitDate = "2026-01-01", startPlot = "2025-11-01", endPlot = "2026-07-12")
+staticModelPlot(
+  eListNO3,
+  splitDate = "2026-01-01",
+  startPlot = "2025-11-01",
+  endPlot = "2026-07-12"
+)
 abline(v = 2026.05, col = "red", lwd = 2)
 abline(v = 2026.127, col = "brown", lwd = 2)
 abline(v = 2026.297, col = "green", lwd = 2)
-abline(v = 2026.390, col = "black", lwd =2)
+abline(v = 2026.390, col = "black", lwd = 2)
 yTicks <- c(0.05, 0.1, 0.2, 0.5, 1, 2, 5)
 atyTicks <- log(yTicks)
 axis(4, at = atyTicks, labels = yTicks)
 text(x = 2026.6, y = -0.5, "NO3 + NO2, in mg/L", srt = 90, xpd = NA, cex = 1.1)
-for(i in 1:12) {abline(h = atyTicks, lwd = 0.7, col = "blue")}
+for (i in 1:12) {
+  abline(h = atyTicks, lwd = 0.7, col = "blue")
+}
 ```
 
 What this figure suggests is that for the period immediately around the rupture, or perhaps two rupture events, the nitrate values were not particularly unusual for the discharge and time of year. But, about a week to ten days after the January 19 rupture the nitrate values started to become much higher than expected.  One hypothesis for this is that the highly reduced conditions at and just downstream from the spill may have dissipated a week or so after the source of the raw sewage was eliminated.  The dissipation could be a combination of advection of the particles carrying reduced forms of nitrogen and the in situ nitrification of reduced forms to nitrate. These unexpectedly high nitrate values may then have persisted into the high flow period (just after the brown line on the figure) but within about two weeks of the start of the high flow period perhaps all of the remaining excess reduced-form of N had been nitrified and from that point forward all the way into mid July the nitrate values were very close to what one might have expected to find had the rupture not happened. 
