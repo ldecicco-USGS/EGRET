@@ -105,7 +105,7 @@ The final figure above really tells us that there is a serious inadequacy of the
 
 I've included the code for this boxplot figure here.
 
-```{r, code = readLines(here::here("vignettes/boxStdResid.R"))}
+```{r, code = readLines("boxStdResid.R")}
 ```
 
 
@@ -298,7 +298,7 @@ The code for makeFakeYear() is included below.  The two arguments to this functi
 
 In our example, split would be equal to 2016.75
 
-```{r, code = readLines(here::here("vignettes/makeFakeYear.R"))}
+```{r, code = readLines("makeFakeYear.R")}
 ```
 
 ## First experiment, looking at actual data points
@@ -384,7 +384,7 @@ Looking at these two figures, without getting highly quantitative and precise ab
 
 Here is the code that produces these graphics, staticModelPlot() except for the placement of the vertical right-hand-side axis which is created with the specific code seen above after the staticModelPlot() function.
 
-```{r, code = readLines(here::here("vignettes/staticModelPlot.R"))}
+```{r, code = readLines("staticModelPlot.R")}
 ```
 
 
@@ -409,7 +409,7 @@ tOut <- annualEstimatesBoth(eListRaw, splitDate = "2016-10-01")
 ```
 
 Here is the code for that
-```{r, code = readLines(here::here("vignettes/annualEstimatesBoth.R"))}
+```{r, code = readLines("annualEstimatesBoth.R")}
 ```
 
 Next we will look at the outputs of the two models (I'm just doing the graphics for Flux, could could also be done for Concentration)
