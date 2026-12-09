@@ -31,5 +31,5 @@ jobs:
           needs: check
 
       - name: Test coverage
-        run: covr::codecov()
+        run: x <- covr::package_coverage(); covr::to_cobertura(x); x; 
         shell: Rscript {0}
