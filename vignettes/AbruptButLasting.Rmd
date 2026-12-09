@@ -65,11 +65,11 @@ library(EGRET)
 library(EGRETci)
 library(lubridate)
 library(knitr)
-source(file = "staticModelPlot.R")
-source(file = "makeFakeYear.R")
-source(file = "BoxStdResid.R")
-source(file = "annualEstimatesBoth.R")
-load(file = "Blackwood.vFSP.RData")
+source(file = here::here("vignettes/staticModelPlot.R"))
+source(file = here::here("vignettes/makeFakeYear.R"))
+source(file = here::here("vignettes/BoxStdResid.R"))
+source(file = here::here("vignettes/annualEstimatesBoth.R"))
+load(file = here::here("vignettes/Blackwood.vFSP.RData"))
 eList <- eListRaw
 nSamples <- length(eList$Sample$Date)
 nDays <- length(eList$Daily$Date)
@@ -409,7 +409,7 @@ tOut <- annualEstimatesBoth(eListRaw, splitDate = "2016-10-01")
 ```
 
 Here is the code for that
-```{r, code = readLines(here::here("annualEstimatesBoth.R"))}
+```{r, code = readLines(here::here("vignettes/annualEstimatesBoth.R"))}
 ```
 
 Next we will look at the outputs of the two models (I'm just doing the graphics for Flux, could could also be done for Concentration)
@@ -496,7 +496,7 @@ rawSample <- getSample(eListRaw)
 rawDaily <- getDaily(eListRaw)
 INFO <- getInfo(eListRaw)
 splitDate <- "2016-10-01"
-nYears <- length(tOut$Year)
+nYears <- length(tOut[,1])
 x <- array(dim = c(nYears, nBoot, 5))
 f <- 1000000
 for (iBoot in 1:nBoot) {
@@ -520,9 +520,14 @@ for (iBoot in 1:nBoot) {
 save(x, file = here::here("vignettes/bootOutput.RData"))
 ```
 
-```{r}
+```{r, echo=TRUE}
 load(here::here("vignettes/bootOutput.RData"))
 ```
+
+```{r, load_stuff_from_above,  echo=FALSE}
+nBoot <- 400
+```
+
 
 Here is a short summary of the results of the block bootstrap experiment
 
