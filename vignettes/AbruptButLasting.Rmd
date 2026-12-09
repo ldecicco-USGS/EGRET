@@ -105,7 +105,21 @@ The final figure above really tells us that there is a serious inadequacy of the
 
 I've included the code for this boxplot figure here.
 
-```{r, code = readLines("vignettes/boxStdResid.R")}
+```{r}
+boxStdResid <- function(eList) {
+  # this function computes the standardized residuals from a fitted WRTDS model
+  # and plots the standardized residuals by year
+  INFO <- getInfo(eList)
+  note <- if (INFO$wall == TRUE) "Modeled with Wall" else "Standard WRTDS model"
+  Sample <- getSample(eList)
+
+  Sample$StdResid <- (log(Sample$ConcAve) - Sample$yHat) / Sample$SE
+  title <- paste(INFO$station_nm, INFO$paramShortName, "\n", note)
+  boxplot(Sample$StdResid ~ Sample$waterYear, main = title)
+  abline(h = 0, col = "red")
+  box()
+}
+
 ```
 
 
@@ -298,7 +312,21 @@ The code for makeFakeYear() is included below.  The two arguments to this functi
 
 In our example, split would be equal to 2016.75
 
-```{r, code = readLines("vignettes/makeFakeYear.R")}
+```{r}
+makeFakeYear <- function(Dec, split) {
+  # Dec is a vector of decimal dates
+  # split is the wall
+  decimalPart <- Dec - trunc(Dec)
+  fractBreak <- split - trunc(split)
+  wholeBreak <- trunc(split)
+  fakeDec <- ifelse(
+    decimalPart >= fractBreak,
+    wholeBreak + decimalPart,
+    wholeBreak + 1 + decimalPart
+  )
+  fakeDec <- ifelse(Dec >= split, fakeDec, Dec)
+  return(fakeDec)
+}
 ```
 
 ## First experiment, looking at actual data points
@@ -354,6 +382,7 @@ text(
   xpd = NA,
   cex = 1.25
 )
+
 for (i in 1:6) {
   abline(h = atyTicks, lwd = 0.75, col = "blue")
 }
@@ -384,7 +413,106 @@ Looking at these two figures, without getting highly quantitative and precise ab
 
 Here is the code that produces these graphics, staticModelPlot() except for the placement of the vertical right-hand-side axis which is created with the specific code seen above after the staticModelPlot() function.
 
-```{r, code = readLines("vignettes/staticModelPlot.R")}
+```{r}
+staticModelPlot <- function(eList, splitDate, startPlot, endPlot) {
+  # eList just needs INFO, Daily, and Sample (no model needed)
+  # splitDate  is in date form like "2016-10-01", this is the "wall"
+  # startPlot is the starting date for the plot should be at least a year before split
+  # but for more resolution it could even be after splitDate
+  #
+  # special case for pH, the data in the Sample data frame are exp(pH#
+  split <- decimal_date(as.Date(splitDate))
+  start <- decimal_date(as.Date(startPlot))
+  end <- decimal_date(as.Date(endPlot))
+  Sample <- getSample(eList)
+  INFO <- getInfo(eList)
+  Sam1 <- subset(Sample, DecYear < split)
+  DecLow <- Sam1$DecYear[1] - 0.01
+  DecHigh <- split + 0.01
+  # setting up
+  Dec <- Sample$DecYear
+  LQ <- Sample$LogQ
+  fakeDec <- makeFakeYear(Dec, split)
+  yobs <- log(Sample$ConcAve)
+  n <- length(LQ)
+  # shortening the number of cases we have to solve for, based on the limits of the graph
+  z <- data.frame(Dec, LQ, fakeDec, yobs)
+  z <- subset(z, Dec >= start & Dec <= end)
+  # here we use a direct estimate of yHat and SE using survival regression
+  # rather than using a computed surface
+  result <- runSurvReg(z$fakeDec, z$LQ, DecLow, DecHigh, Sam1, verbose = FALSE)
+  yHat <- result[, 1]
+  y05 <- result[, 1] + qnorm(0.05) * result[, 2]
+  y25 <- result[, 1] + qnorm(0.25) * result[, 2]
+  y75 <- result[, 1] + qnorm(0.75) * result[, 2]
+  y95 <- result[, 1] + qnorm(0.95) * result[, 2]
+  par(
+    las = 1,
+    tck = 0.03,
+    xaxs = "i",
+    yaxs = "i",
+    mar = c(5, 5, 5, 5) + 0.1,
+    mgp = c(3, 0.5, 0)
+  )
+  # computing scaling for horizontal lines
+  difDec <- Sample$DecYear[2:n] - Sample$DecYear[1:n - 1]
+  h <- 0.2 * median(difDec)
+  xlim <- c(start, end)
+  # finding min and max within the data
+  z <- data.frame(z, y05, y25, yHat, y75, y95)
+  ymin <- min(z$yobs, z$y05)
+  ymax <- max(z$yobs, z$y95)
+  ylim <- c(0.97 * ymin, 1.03 * ymax)
+  title <- paste(
+    INFO$shortName,
+    INFO$paramShortName,
+    "split at",
+    splitDate,
+    "\nDots are observed, Horizontal red lines are median estimates\nWide vertical bars are 50% prediction intervals, Narrow vertical bars are 90% prediction intervals"
+  )
+  ylab <- paste("natural log of", INFO$param.units)
+  plot(
+    z$Dec,
+    z$yobs,
+    pch = 19,
+    cex = 0.65,
+    col = "black",
+    xlab = "Time, in Years",
+    ylab = ylab,
+    xlim = xlim,
+    ylim = ylim,
+    cex.main = 0.9,
+    main = title,
+    axes = FALSE
+  )
+  axis(1, at = NULL)
+  axis(2, at = NULL)
+  axis(3, at = NULL, labels = FALSE)
+  for (i in 1:n) {
+    lines(
+      x = c(z$Dec[i] - h, z$Dec[i] + h),
+      y = rep(z$yHat[i], 2),
+      col = "red",
+      lwd = 2.2
+    )
+    lines(
+      x = rep(z$Dec[i], 2),
+      y = c(z$y25[i], z$y75[i]),
+      col = "red",
+      lwd = 1.7
+    )
+    lines(
+      x = rep(z$Dec[i], 2),
+      y = c(z$y05[i], z$y95[i]),
+      col = "red",
+      lwd = 0.7
+    )
+  }
+  abline(v = split, col = "blue", lwd = 2)
+
+  box()
+}
+
 ```
 
 
@@ -409,7 +537,110 @@ tOut <- annualEstimatesBoth(eListRaw, splitDate = "2016-10-01")
 ```
 
 Here is the code for that
-```{r, code = readLines("vignettes/annualEstimatesBoth.R")}
+```{r}
+annualEstimatesBoth <- function(eList, splitDate) {
+  # eList just needs INFO, Daily, and Sample (no model needed)
+  # splitDate  is in date form like "2016-10-01", this is the "wall"
+  # the splitDate is the first date after the wall
+  # there are two models, the piecewise estimated (the wall)
+  # the static model uses the first part of the piecewise and then uses the static model after
+  split <- decimal_date(as.Date(splitDate))
+  splitJulian <- julian.Date(as.Date(splitDate), origin = as.Date("1850-01-01"))
+  splitJulian <- as.numeric(splitJulian)
+  Daily <- getDaily(eList)
+  Sample <- getSample(eList)
+  INFO <- getInfo(eList)
+  firstJulian <- Daily$Julian[1]
+  nDays <- length(Daily$Julian)
+  lastJulian <- Daily$Julian[nDays]
+  endJulianBeforeWall <- splitJulian - 1
+  # computing indexes for split
+  start1 <- 1
+  end1 <- endJulianBeforeWall - firstJulian + 1
+  start2 <- end1 + 1
+  end2 <- nDays
+  Sam1 <- subset(Sample, Julian <= endJulianBeforeWall)
+  DecLow <- Sam1$DecYear[1] - 0.01
+  nObs1 <- length(Sam1$Date)
+  DecHigh <- Sam1$DecYear[nObs1] + 0.01
+  minNumObs1 <- min(0.75 * nObs1, 100)
+  minNumUncen1 <- 0.5 * minNumObs1
+  # now we will compute the estimates for the first segment of Daily
+  # need to add on columns for ConcDay and FluxDay
+  ConcDay <- rep(NA, nDays)
+  FluxDay <- rep(NA, nDays)
+  Daily <- data.frame(Daily, ConcDay, FluxDay)
+  DailyW <- Daily # this forms the basis of the Wall model
+  DailyS <- Daily # this forms the basis of the Static model
+  # now we will use the wall to estimate DailyW
+  # first part (note that Static and Wall are identical for the first part)
+  DecYear <- DailyW$DecYear[start1:end1]
+  LQ <- DailyW$LogQ[start1:end1]
+  result <- runSurvReg(
+    DecYear,
+    LQ,
+    DecLow,
+    DecHigh,
+    Sam1,
+    minNumObs = minNumObs1,
+    minNumUncen = minNumUncen1,
+    verbose = FALSE
+  )
+  DailyW$ConcDay[start1:end1] <- result[, 3]
+  DailyW$FluxDay[start1:end1] <- DailyW$ConcDay[start1:end1] *
+    DailyW$Q[start1:end1] *
+    86.4
+  DailyS <- DailyW # remember that up through the split DailyS and DailyW are the same
+  # now the second part of the record, past the wall
+  # first the wall version
+  Sam2 <- subset(Sample, Julian >= splitJulian)
+  nObs2 <- length(Sam2$Date)
+  DecLow2 <- Sam2$DecYear[1] - 0.01
+  DecHigh2 <- Sam2$DecYear[nObs2] + 0.01
+  minNumObs2 <- min(0.75 * nObs2, 100)
+  minNumUncen2 <- 0.5 * minNumObs2
+  DecYear <- DailyW$DecYear[start2:end2]
+  LQ <- DailyW$LogQ[start2:end2]
+  result <- runSurvReg(
+    DecYear,
+    LQ,
+    DecLow2,
+    DecHigh2,
+    Sam2,
+    minNumObs = minNumObs2,
+    minNumUncen = minNumUncen2,
+    verbose = FALSE
+  )
+  DailyW$ConcDay[start2:end2] <- result[, 3]
+  DailyW$FluxDay[start2:end2] <- result[, 3] * DailyW$Q[start2:end2] * 86.4
+  # now the static model
+  DecYear <- makeFakeYear(DecYear, split)
+  result <- runSurvReg(
+    DecYear,
+    LQ,
+    DecLow,
+    DecHigh,
+    Sam1,
+    minNumObs = minNumObs1,
+    minNumUncen = minNumUncen1,
+    verbose = FALSE
+  )
+  DailyS$ConcDay[start2:end2] <- result[, 3]
+  DailyS$FluxDay[start2:end2] <- result[, 3] * DailyS$Q[start2:end2] * 86.4
+  # now summarize by annual means and bring the two sets of results together
+  arW <- setupYears(DailyW)
+  arS <- setupYears(DailyS)
+  nYears <- length(arW$DecYear)
+  tOut <- array(dim = c(nYears, 6))
+  tOut[, 1] <- arW[, 1]
+  tOut[, 2] <- arW[, 2]
+  tOut[, 3] <- arS[, 3]
+  tOut[, 4] <- arS[, 4]
+  tOut[, 5] <- arW[, 3]
+  tOut[, 6] <- arW[, 4]
+  names(tOut) <- c("Year", "Discharge", "sConc", "sFlux", "wConc", "wFlux")
+  return(tOut)
+}
 ```
 
 Next we will look at the outputs of the two models (I'm just doing the graphics for Flux, could could also be done for Concentration)
@@ -496,7 +727,7 @@ rawSample <- getSample(eListRaw)
 rawDaily <- getDaily(eListRaw)
 INFO <- getInfo(eListRaw)
 splitDate <- "2016-10-01"
-nYears <- length(tOut[,1])
+nYears <- length(tOut[, 1])
 x <- array(dim = c(nYears, nBoot, 5))
 f <- 1000000
 for (iBoot in 1:nBoot) {
