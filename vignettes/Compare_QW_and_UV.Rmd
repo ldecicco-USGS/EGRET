@@ -19,7 +19,7 @@ library(dplyr)
 library(lubridate)
 
 library(EGRET)
-# pak::pkg_install("ldecicco-USGS/dataRetrieval@STAC")
+# pak::pkg_install("USGS-DOI/dataRetrieval@develop")
 library(dataRetrieval)
 knitr::opts_chunk$set(echo = TRUE, 
                       warning = FALSE, 
@@ -61,18 +61,22 @@ We want to work with the time period that starts with the first uv observations 
 ## First get the uv data
 
 ```{r get_uvData, cache=TRUE, message=FALSE}
+library(dataRetrieval)
+
 site_uv <- "USGS-05465500"
 site_qw <-"USGS-05465500"
 pcode_uv <- "99133"
 pcode_qw <- "00631"
 
-staInfo <- dataRetrieval::read_waterdata_monitoring_location(
+staInfo <- read_waterdata_monitoring_location(
   monitoring_location_id = site_uv)
 
-startDate <- as.Date("2009-01-01")
-endDate <- as.Date("2023-09-30")
+startDate <- as.POSIXct("2009-01-01", tz = "America/Chicago")
+endDate <- as.POSIXct("2023-09-30", tz = "America/Chicago")
 
-uv_data <- read_waterdata_continuous_por(monitoring_location_id = site_uv)
+# This function currently only exists on the GitHub 
+# version of dataRetrieval:
+uv_data <- read_waterdata_continuous_bulk(monitoring_location_id = site_uv)
 attr(uv_data$time, "tzone") <- "America/Chicago"
 
 uv_data_wide <- uv_data |> 
@@ -125,7 +129,7 @@ The observations are not listed in chronological order.  It would be a good idea
 qw_short <- data.frame(qw_data$Activity_StartDateTime,
                        qw_data$DecYear, 
                        qw_data$Result_Measure)
-qw_short[1:10,]
+qw_short[1:5,]
 summary(qw_short)
 # put the qw_data data frame in chronological order
 qw_data <- qw_data[order(qw_data$DecYear),]
@@ -133,7 +137,7 @@ qw_data <- qw_data[order(qw_data$DecYear),]
 qw_short <- data.frame(qw_data$Activity_StartDateTime,
                        qw_data$DecYear, 
                        qw_data$Result_Measure)
-qw_short[1:10,]
+qw_short[1:5,]
 rm(qw_short) # we aren't going to use it again
 ```
 
@@ -222,7 +226,7 @@ The idea is this. For every sample value in the qw data we want to find the valu
 We will need to add the necessary code, written by Laura.  It can be copied out of [Join Closest](https://doi-usgs.github.io/EGRET/articles/Join_closest.html#putting-it-together).
 
 ```{r echo=FALSE}
-source(file = "helper_functions.R")
+source(file = here::here("vignettes/helper_functions.R"))
 
 ```
 
@@ -236,10 +240,10 @@ Sample <- join_qw_uv(qw_data = qw_data,
                      qw_val_uv = "value_99133",
                      qw_rmk_uv = "qualifier_99133",
                      flow_val = "value_00060",
-                     flow_rmk = "qualifier_00060_")
+                     flow_rmk = "qualifier_00060")
 # The Sample data frame will contain some rows that have no uv values (no match possible)
 # we want to remove them
-Sample <- Sample[-which(is.na(Sample$qw_val_uv)),]
+Sample <- Sample[!is.na(Sample$qw_val_uv),]
 ```
 
 This data frame, called Sample, contains all the columns that are in qw_data, but some other columns have been added and they are the first several columns.  These additional columns make this data frame have the same time-related columns that are in the standard Sample data frame used in the EGRET package.  The next few steps will strip away many of the columns in the Sample data frame and also add columns for the discharge values that are in the uv data that we have now merged into this data frame.
