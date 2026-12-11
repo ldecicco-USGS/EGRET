@@ -27,6 +27,13 @@ RUN apt-get update -qq && apt-get -y --no-install-recommends install \
   && apt-get install -y pandoc \
   && rm -rf /var/lib/apt/lists/*
 
+# Run as an unprivileged user instead of root.
+RUN groupadd --gid 1001 ci \
+  && useradd --uid 1001 --gid ci --create-home --shell /bin/bash ci
+
+USER ci
+WORKDIR /home/ci
+
 
 
 
